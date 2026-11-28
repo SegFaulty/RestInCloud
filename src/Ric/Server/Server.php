@@ -226,7 +226,7 @@ class Ric_Server_Server {
 
 		$infos['replicas'] = false;
 		if( $minReplicas>0 ){
-			$infos['replicas'] = $this->clusterManager->getReplicaCount($fileName, $version, $sha1);
+			$infos['replicas'] = $this->clusterManager->getReplicaCount($fileName, $version, $sha1, $infos['size']);
 		}
 		if( $sha1!='' AND $infos['sha1']!=$sha1 ){
 			$result['status'] = 'CRITICAL';
