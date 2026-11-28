@@ -169,29 +169,39 @@ class Ric_Server_Cluster_Manager {
 	}
 
 	/**
+	 * count the servers that hold a valid copy of the file
+	 * every server computes the sha1 of the whole file for the check
+	 * a cold file of 12 GB took 115 s, so the request timeout scales with the file size
 	 * @param string $fileName
 	 * @param string $version
 	 * @param string $sha1
+	 * @param int $fileSize file size in bytes, 0 keeps the minimum timeout of 60 s
 	 * @return int
 	 */
-	public function getReplicaCount($fileName, $version, $sha1){
+	public function getReplicaCount($fileName, $version, $sha1, $fileSize = 0){
 		$replicas = 0;
+		$curlOptions = [];
+		$curlOptions[CURLOPT_TIMEOUT] = max(60, intval($fileSize / 1024 / 1024 / 20)); // speed: 20 MB per second for reading and hashing the file
 		foreach( $this->configManager->getValue('servers') as $server ){
 			try{
 				$serverUrl = 'http://'.$server.'/';
 				// check file
 				$url = $serverUrl.$fileName.'?check&version='.$version.'&sha1='.$sha1.'&minReplicas=0&token='.$this->configManager->getValue('readerToken'); // &minReplicas=0  otherwise loopOfDeath
-				$response = Ric_Rest_Client::get($url);
+				$headers = [];
+				$response = Ric_Rest_Client::get($url, [], $headers, null, $curlOptions);
 				if( $this->isResponseStatusOk($response) ){
 					$replicas++;
+				}else{
+					$this->logger->warn(__METHOD__.':'.'replica check not ok, server: '.$server.' file: '.$fileName.' response: '.substr($response, 0, 300));
 				}
 			}catch(Exception $e){
-				// unwichtig
+				// the exception message contains the url with the token, so log the class and the code only (curl code 28 is a timeout)
+				$this->logger->warn(__METHOD__.':'.'replica check failed, server: '.$server.' file: '.$fileName.' timeout: '.$curlOptions[CURLOPT_TIMEOUT].'s exception: '.get_class($e).' code: '.$e->getCode());
 			}
 		}
 		return $replicas;
 	}
-
+	
 	/**
 	 * sync file to other servers
 	 * upload (put) if necessary
