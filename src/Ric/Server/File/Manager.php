@@ -190,13 +190,15 @@ class Ric_Server_File_Manager {
 	/**
 	 * returns the result of "du storageDir" in bytes
 	 * this is linux dependent, if want it more flexible, make it ;-)
+	 * an upload writes a temp file "_Ric_Server_Server_*" into the store dir, du skips these files, because a parallel upload renames or deletes them during the scan
+	 * du exits with status 1 when another file vanishes during the scan, du prints the total anyway, and the total is exact enough for the quota check
 	 * @throws RuntimeException
 	 * @return int
 	 */
 	public function getDirectorySize(){
-		$command = '/usr/bin/du -bs '.escapeshellarg($this->storageDir);
+		$command = '/usr/bin/du -bs --exclude='.escapeshellarg('_Ric_Server_Server_*').' '.escapeshellarg($this->storageDir);
 		exec($command, $output, $status);
-		if( $status!==0 OR count($output)!=1 ){
+		if( ($status!==0 AND $status!==1) OR count($output)!=1 OR !preg_match('~^\d+\s~', reset($output)) ){
 			throw new RuntimeException('du failed with status: '.$status);
 		}
 		$size = intval(reset($output));
