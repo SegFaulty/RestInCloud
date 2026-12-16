@@ -634,6 +634,8 @@ class Ric_Client_Client {
 			$stats['filesWithMissingVersions'] = 0;
 			$stats['missingVersions'] = 0;
 			$stats['missingPrimaryVersions'] = 0;
+			$stats['fixedVersions'] = 0;
+			$stats['notFixedVersions'] = 0;
 			// check versions
 			foreach( $allKnownFiles as $fileName ){
 				$allKnownVersions = [];
@@ -677,14 +679,17 @@ class Ric_Client_Client {
 							if( $pushMissingVersions ){
 								if( !in_array($primaryFileVersion, $versions) and $primaryFileTimestamp>time() - 3600 ){ // we dont fix it the file is fresh (<1h)
 									$stderrMsg .= 'NOT FIXED: because its a fresh (<1h) primary Version maybe the transfer is already in progress'.PHP_EOL;
+									$stats['notFixedVersions']++;
 								}else{
 									$sourceServer = $versionFileHostingServer[$serverMissingVersion];
 									try{
 										$clients[$sourceServer]->pushFileToServer($fileName, $serverMissingVersion, $server);
 										$stderrMsg .= 'FIXED: '.$serverMissingVersion.' pushed from '.$sourceServer.PHP_EOL;
+										$stats['fixedVersions']++;
 									}catch(Exception $e){
 										// a failed push must not abort the check of the remaining files
 										$stderrMsg .= 'NOT FIXED: '.$serverMissingVersion.' push from '.$sourceServer.' failed: '.$e->getMessage().PHP_EOL;
+										$stats['notFixedVersions']++;
 										$status = 'CRITICAL';
 									}
 								}
@@ -701,12 +706,16 @@ class Ric_Client_Client {
 				}
 
 			}
-			$response .= 'Stats: ';
+			$statsLine = 'Stats: ';
 			foreach( $stats as $key => $value ){
-				$response .= '  '.$key.':'.' '.$value;
+				$statsLine .= '  '.$key.':'.' '.$value;
 			}
-			$response .= PHP_EOL;
+			$response .= $statsLine.PHP_EOL;
 			$response .= 'Status: '.$status.PHP_EOL;
+			if( $stderrMsg!='' ){
+				// sic keeps only the start of stderr, so the summary goes first
+				$stderrMsg = 'Status: '.$status.' '.$statsLine.PHP_EOL.$stderrMsg;
+			}
 #			$response .= print_r($knownFilesPerServer, true);
 		}else{
 			$response .= 'no others servers, no consistence check necessary'.PHP_EOL;
