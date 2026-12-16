@@ -679,8 +679,14 @@ class Ric_Client_Client {
 									$stderrMsg .= 'NOT FIXED: because its a fresh (<1h) primary Version maybe the transfer is already in progress'.PHP_EOL;
 								}else{
 									$sourceServer = $versionFileHostingServer[$serverMissingVersion];
-									$clients[$sourceServer]->pushFileToServer($fileName, $serverMissingVersion, $server);
-									$stderrMsg .= 'FIXED: '.$serverMissingVersion.' pushed from '.$sourceServer.PHP_EOL;
+									try{
+										$clients[$sourceServer]->pushFileToServer($fileName, $serverMissingVersion, $server);
+										$stderrMsg .= 'FIXED: '.$serverMissingVersion.' pushed from '.$sourceServer.PHP_EOL;
+									}catch(Exception $e){
+										// a failed push must not abort the check of the remaining files
+										$stderrMsg .= 'NOT FIXED: '.$serverMissingVersion.' push from '.$sourceServer.' failed: '.$e->getMessage().PHP_EOL;
+										$status = 'CRITICAL';
+									}
 								}
 							}else{
 								$stderrMsg .= '  TODO '.' push '.$fileName.' '.$serverMissingVersion.' from '.$versionFileHostingServer[$serverMissingVersion].' to '.$server.PHP_EOL;
